@@ -7,11 +7,15 @@
 #include <string.h>
 
 
-#define ACG_CHUNK_BLOB 0x00
+#define ACG_CHUNK_PAD   0x00U
+#define ACG_CHUNK_BLOB  0x01U
+#define ACG_CHUNK_CTX   0x02U
+#define ACG_CHUNK_LOC   0x03U
+#define ACG_CHUNK_BEGIN 0x04U
+#define ACG_CHUNK_END   0x05U
+#define ACG_CHUNK_CHECK 0x06U
 
-#define ACG_CHUNK_BEGIN 0x01
-#define ACG_CHUNK_END   0x02
-#define ACG_CHUNK_CHECK 0x03
+#define ACG_UNITBITS_CHUNK_ID 4U
 
 
 static inline uint64_t acg_util_fullbits(uint8_t bits) {
@@ -29,7 +33,15 @@ struct acg_stream {
   uint64_t cursor_bits;
 };
 
+static inline bool acg_stream_write_pad(struct acg_stream* s) {
+  assert(NULL != s);
+
+  s->cursor_bits = (s->cursor_bits+7U)/8U*8U;
+  return true;
+}
 static inline bool acg_stream_write_bool(struct acg_stream* s, bool v) {
+  assert(NULL != s);
+
   if (s->size_bytes <= s->cursor_bits) {
     return false;
   }
@@ -39,14 +51,19 @@ static inline bool acg_stream_write_bool(struct acg_stream* s, bool v) {
   return true;
 }
 static inline bool acg_stream_write_uint(struct acg_stream* s, uint64_t v, uint8_t unit_bits) {
-  assert(unit_bits >= 2U);
-  assert(unit_bits <= 65U);
+  assert(NULL != s);
+  assert(2U  <= unit_bits);
+  assert(65U >= unit_bits);
 
   uint8_t*  const buf = s->buffer;
   uint64_t* const c   = &s->cursor_bits;
 
   const uint8_t unit_data_bits = unit_bits - 1U;
   while (v) {
+    if (s->size_bytes*8U - *c < unit_bits) {
+      return false;
+    }
+
     const uint64_t next_v = v >> unit_data_bits;
     acg_stream_write_bool(s, !!next_v);
 
@@ -66,7 +83,80 @@ static inline bool acg_stream_write_uint(struct acg_stream* s, uint64_t v, uint8
   return true;
 }
 static inline bool acg_stream_write_int(struct acg_stream* s, int64_t v, uint8_t unit_bits) {
-  assert(unit_bits > 0);
-  const uint64_t uv = v >= 0? ((uint64_t) v): (~((uint64_t) -v) + 1);
-  return acg_stream_write_uint(s, uv, unit_bits);
+  assert(NULL != s);
+  assert(2U  <= unit_bits);
+  assert(65U >= unit_bits);
+
+  if (v >= 0U) {
+    return
+        acg_stream_write_bool(s, false) &&
+        acg_stream_write_uint(s, (uint64_t) v, unit_bits);
+  } else {
+    return
+        acg_stream_write_bool(s, true) &&
+        acg_stream_write_uint(s, (uint64_t) -v, unit_bits);
+  }
+}
+
+static inline bool acg_stream_write_chunk_pad(struct acg_stream* s) {
+  assert(NULL != s);
+
+  if (s->cursor_bits%8U == 0U) {
+    return true;
+  }
+  if (s->size_bytes <= s->cursor_bits/8U) {
+    return false;
+  }
+  return
+      acg_stream_write_uint(s, ACG_CHUNK_PAD, ACG_UNITBITS_CHUNK_ID) &&
+      acg_stream_write_pad(s);
+}
+static inline bool acg_stream_write_chunk_blob(struct acg_stream* s, uint64_t size_bytes, const uint8_t* buf) {
+  assert(NULL != s);
+
+  if (!acg_stream_write_uint(s, ACG_CHUNK_BLOB, ACG_UNITBITS_CHUNK_ID)) {
+    return false;
+  }
+  if (!acg_stream_write_uint(s, size_bytes, 8U)) {
+    return false;
+  }
+  if (!acg_stream_write_pad(s)) {
+    return false;
+  }
+
+  uint64_t* const c = &s->cursor_bits;
+
+  const uint64_t avail_bytes = s->size_bytes - *c/8U;
+  if (avail_bytes < size_bytes) {
+    return false;
+  }
+  memcpy(&s->buffer[*c/8], buf, size_bytes);
+
+  const uint64_t size_bits = size_bytes * 8U;
+  *c += size_bits;
+  return true;
+}
+static inline bool acg_stream_write_chunk_begin(struct acg_stream* s) {
+  assert(NULL != s);
+
+  if (!acg_stream_write_uint(s, ACG_CHUNK_BEGIN, ACG_UNITBITS_CHUNK_ID)) {
+    return false;
+  }
+  return true;
+}
+static inline bool acg_stream_write_chunk_end(struct acg_stream* s) {
+  assert(NULL != s);
+
+  if (!acg_stream_write_uint(s, ACG_CHUNK_END, ACG_UNITBITS_CHUNK_ID)) {
+    return false;
+  }
+  return true;
+}
+static inline bool acg_stream_write_chunk_check(struct acg_stream* s) {
+  assert(NULL != s);
+
+  if (!acg_stream_write_uint(s, ACG_CHUNK_CHECK, ACG_UNITBITS_CHUNK_ID)) {
+    return false;
+  }
+  return true;
 }

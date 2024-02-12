@@ -11,18 +11,23 @@
 
 
 int main(int, char**) {
-# define DEFINE_STREAM(name, offset)  \
-    struct acg_stream s = {  \
-      .buffer     = (uint8_t[1024U]) {0U},  \
-      .size_bytes = 1024U,  \
-      .cursor_bits = (offset),  \
-    }
 # define STREAM(size, offset)  \
     (struct acg_stream) {  \
       .buffer = (uint8_t[size]) {0U},  \
       .size_bytes = (size),  \
       .cursor_bits = (offset),  \
     }
+
+  /* acg_stream_write_pad / without offset */ {
+    struct acg_stream s = STREAM(1024U, 0U);
+    assert(acg_stream_write_pad(&s));
+    assert(s.cursor_bits == 0U);
+  }
+  /* acg_stream_write_pad / with offset */ {
+    struct acg_stream s = STREAM(1024U, 1U);
+    assert(acg_stream_write_pad(&s));
+    assert(s.cursor_bits == 8U);
+  }
 
   /* acg_stream_write_bool / value=true */ {
     struct acg_stream s = STREAM(1024U, 0U);
@@ -64,5 +69,60 @@ int main(int, char**) {
     assert(s.cursor_bits == 11U);
   }
 
+  /* acg_stream_write_int */ {
+    struct acg_stream s = STREAM(1024U, 0U);
+    assert(acg_stream_write_int(&s, -1, 4U));
+    assert(s.buffer[0U] == 0x05U);
+    assert(s.cursor_bits == 5U);
+  }
+
+  /* acg_stream_write_chunk_pad / without offset */ {
+    struct acg_stream s = STREAM(1024U, 0U);
+    assert(acg_stream_write_chunk_pad(&s));
+    assert(s.cursor_bits == 0U);
+  }
+  /* acg_stream_write_chunk_pad / with offset */ {
+    struct acg_stream s = STREAM(1024U, 1U);
+    assert(acg_stream_write_chunk_pad(&s));
+    assert(s.buffer[0U]  == 0U);
+    assert(s.cursor_bits == 8U);
+  }
+
+  /* acg_stream_write_chunk_pad / without offset */ {
+    struct acg_stream s = STREAM(1024U, 0U);
+    assert(acg_stream_write_chunk_blob(
+          &s, 4U, (uint8_t[]) {0x00, 0x01, 0x02, 0x03}));
+    assert(s.buffer[0U]  == 0x82);
+    assert(s.buffer[1U]  == 0x00);
+    assert(s.buffer[2U]  == 0x00);
+    assert(s.buffer[3U]  == 0x01);
+    assert(s.buffer[4U]  == 0x02);
+    assert(s.buffer[5U]  == 0x03);
+    assert(s.cursor_bits == 48U);
+  }
+  /* acg_stream_write_chunk_pad / with offset=1 */ {
+    struct acg_stream s = STREAM(1024U, 1U);
+    assert(acg_stream_write_chunk_blob(
+          &s, 4U, (uint8_t[]) {0x00, 0x01, 0x02, 0x03}));
+    assert(s.buffer[0U]  == 0x04);
+    assert(s.buffer[1U]  == 0x01);
+    assert(s.buffer[2U]  == 0x00);
+    assert(s.buffer[3U]  == 0x01);
+    assert(s.buffer[4U]  == 0x02);
+    assert(s.buffer[5U]  == 0x03);
+    assert(s.cursor_bits == 48U);
+  }
+  /* acg_stream_write_chunk_pad / with offset=4 */ {
+    struct acg_stream s = STREAM(1024U, 4U);
+    assert(acg_stream_write_chunk_blob(
+          &s, 4U, (uint8_t[]) {0x00, 0x01, 0x02, 0x03}));
+    assert(s.buffer[0U]  == 0x20);
+    assert(s.buffer[1U]  == 0x08);
+    assert(s.buffer[2U]  == 0x00);
+    assert(s.buffer[3U]  == 0x01);
+    assert(s.buffer[4U]  == 0x02);
+    assert(s.buffer[5U]  == 0x03);
+    assert(s.cursor_bits == 48U);
+  }
   return EXIT_SUCCESS;
 }
