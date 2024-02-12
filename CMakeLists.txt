@@ -43,3 +43,9 @@ if (BUILD_TESTING)
   target_link_libraries(allcing_test PRIVATE allcing)
   add_test(NAME allcing_test COMMAND $<TARGET_FILE:allcing_test>)
 endif()
+
+
+# ---- example binary
+add_executable(allcing_example EXCLUDE_FROM_ALL)
+target_sources(allcing_example PRIVATE example.c)
+target_link_libraries(allcing_example PRIVATE allcing)
