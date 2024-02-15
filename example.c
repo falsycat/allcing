@@ -11,7 +11,6 @@
 
 static inline bool acg_stream_flush(struct acg_stream* s) {
   assert(NULL != s);
-  acg_stream_write_chunk_pad(s);
   if (s->cursor_bits < 8U) {
     return false;
   }
@@ -42,8 +41,6 @@ static inline bool acg_stream_flush(struct acg_stream* s) {
   }
   return true;
 }
-#undef  ACG_LOC_FULL
-#define ACG_LOC_FULL ACG_LOC_SHORT
 #undef  ACG_FLUSH
 #define ACG_FLUSH(s) acg_stream_flush((s))
 

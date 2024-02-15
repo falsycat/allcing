@@ -21,7 +21,7 @@
 # define ACG_TID (0x700FU)  // you should replace ACG_TID to log an actual TID
 #endif
 #if !defined(ACG_LOC_FULL)
-# define ACG_LOC_FULL (__FILE__ ":" ACG_UTIL_STR2(__func__) ":" ACG_UTIL_STR2(__LINE__))
+# define ACG_LOC_FULL (__FILE__ ":" ACG_UTIL_STR2(__LINE__))
 #endif
 #if !defined(ACG_LOC_SHORT)
 # define ACG_LOC_SHORT ACG_UTIL_STR2(__LINE__)
@@ -48,7 +48,7 @@
   )
 #define ACG_END(s) (  \
     acg_stream_write_chunk_end((s)) &&  \
-    acg_stream_write_chunk_loc((s), sizeof(ACG_LOC_FULL)-1U,(const uint8_t*)  ACG_LOC_FULL) &&  \
+    acg_stream_write_chunk_loc((s), sizeof(ACG_LOC_SHORT)-1U,(const uint8_t*)  ACG_LOC_SHORT) &&  \
     acg_stream_write_chunk_ctx((s), ACG_NOW, ACG_TID) &&  \
     ACG_FLUSH((s))  \
   )
@@ -188,7 +188,7 @@ static inline bool acg_stream_write_chunk_ctx(struct acg_stream* s, uint64_t tim
   assert(NULL != s);
   return
       acg_stream_write_uint(s, ACG_CHUNK_CTX, ACG_UNITBITS_CHUNK_ID) &&
-      acg_stream_write_uint(s, time, 64U) &&
+      acg_stream_write_uint(s, time, 32U) &&
       acg_stream_write_uint(s, tid,  16U);
 }
 static inline bool acg_stream_write_chunk_loc(struct acg_stream* s, uint64_t size_bytes, const uint8_t* buf) {
